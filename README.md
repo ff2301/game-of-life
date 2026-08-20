@@ -24,8 +24,11 @@ npm run build      # 类型检查 + 产物构建
 - **经典图案预设**（下拉选择 → 点画布放置，自动居中 + 边界钳制）：
   Glider、LWSS/MWSS/HWSS（c/2 飞船家族）、Pulsar、Pentadecathlon、Gosper 枪、双枪、Acorn、R-pentomino、Diehard
 - **手绘**：点击/拖动画布绘制或擦除细胞
+- **右键菜单**：画布上单击右键——居中到这里 / 擦除 8×8 区域 / 放置当前图案（右键拖动仍是平移）
 - **缩放**：滚轮 / 双指捏合（锚定光标/捏合点，带偏移修正公式）/ 右下角按钮（适应窗口），状态栏显示百分比
 - **平移**：右键拖动 / 双指移动
+- **图案缩略图**：下拉框里每个图案带 canvas 小预览，不盲选
+- **导入 / 导出 RLE**：顶栏按钮——粘贴 RLE 文本加载图案（居中放置）/ 复制当前画面为 RLE（粘进 Golly 继续玩）；解析器与序列化均有单测
 - **边界环绕**（torus）：开关后图案穿过边界从对面回来，状态栏显示「环绕」标记
 - **细胞年龄着色**：新格亮绿 → 老格深蓝（64 档预计算色带，按桶批量填充保证 60fps）
 - **人口曲线**：状态栏 sparkline，实时显示最近 400 代的活细胞数
@@ -41,15 +44,16 @@ src/
 ├── lib/
 │   ├── engine.ts        # 纯函数元胞引擎（step 支持 torus 环绕；Grid 携带 age 年龄数组）
 │   ├── patterns.ts      # 11 个经典图案的坐标数据（行为已验证）
-│   ├── rle.ts           # 当前画面 → 标准 RLE 序列化
+│   ├── rle.ts           # RLE 序列化（当前画面 → 标准 RLE）与解析（标准 RLE → 图案）
 │   └── utils.ts         # cn() 类名合并
 ├── store/
 │   └── useLifeStore.ts  # zustand 全局状态（grid/gen/running/speed/zoom/wrap/fitSignal/…）
 ├── components/
-│   ├── Board.tsx        # canvas 渲染（年龄着色）+ 指针交互（绘制/锚定缩放/平移/放置）
-│   ├── Toolbar.tsx      # 顶栏（播放控制/环绕开关/预设选择/速度/帮助）
-│   ├── StatusBar.tsx    # 底栏状态
+│   ├── Board.tsx        # canvas 渲染（年龄着色）+ 指针交互（绘制/锚定缩放/平移/右键菜单）
+│   ├── Toolbar.tsx      # 顶栏（播放控制/环绕开关/预设选择含缩略图/速度/导入导出/帮助）
+│   ├── StatusBar.tsx    # 底栏状态（含人口 sparkline）
 │   ├── HelpDialog.tsx   # 帮助对话框
+│   ├── ImportDialog.tsx # 导入 RLE 对话框
 │   └── ui/              # shadcn 风格基础组件（button/select/slider/dialog，基于 Radix）
 ├── hooks/
 │   ├── useLifeLoop.ts   # 模拟循环（按 speed 定时 tick）
@@ -58,8 +62,10 @@ src/
 tests/
 ├── engine.test.ts       # 引擎单测（blinker/边界/不可变性/torus 环绕/年龄）
 ├── patterns.test.ts     # 图案行为验证（见下）
-└── rle.test.ts          # RLE 序列化（标准形式/行尾省略/空网格）
+└── rle.test.ts          # RLE 序列化 + 解析（标准形式/行尾省略/空网格/往返）
 ```
+
+tests 还有 `store.test.ts`（eraseArea 区域精确性 / loadRLE 居中放置与拒错）。
 
 **技术栈**：Vite + React 19 + TypeScript(strict) + Tailwind CSS + Radix UI + zustand + vitest。
 数据流单向：UI 事件 → store action → 状态更新 → 订阅组件重渲染；引擎/图案为纯函数模块，不依赖 React。

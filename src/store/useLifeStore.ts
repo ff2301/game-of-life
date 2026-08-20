@@ -8,6 +8,7 @@ import {
   paint,
   step,
 } from "@/lib/engine";
+import { parseRLE } from "@/lib/rle";
 import { GRID_H, GRID_W, PATTERNS } from "@/lib/patterns";
 
 export const ZOOM_MIN = 2;
@@ -51,6 +52,8 @@ interface LifeState {
   /** 当前选中的待放置图案 id */
   placing: string | null;
   helpOpen: boolean;
+  /** 导入 RLE 对话框 */
+  importOpen: boolean;
   /** 自增信号：Board 监听到变化时执行“适应窗口” */
   fitSignal: number;
   /** 最近几代的活细胞数（用于状态栏 sparkline） */
@@ -69,6 +72,11 @@ interface LifeState {
   placePatternAt: (cx: number, cy: number) => void;
   paintCell: (cx: number, cy: number, value: 0 | 1) => void;
   setHelpOpen: (b: boolean) => void;
+  setImportOpen: (b: boolean) => void;
+  /** 解析 RLE 文本并居中放置；成功返回加载的格数 */
+  loadRLE: (text: string) => { ok: boolean; cells?: number; error?: string };
+  /** 擦除以 (cx, cy) 为中心 size×size 区域 */
+  eraseArea: (cx: number, cy: number, size?: number) => void;
   resetScene: () => void;
   requestFit: () => void;
 }
@@ -82,6 +90,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
   wrap: false,
   placing: null,
   helpOpen: false,
+  importOpen: false,
   fitSignal: 1,
   history: [],
 
@@ -125,6 +134,38 @@ export const useLifeStore = create<LifeState>((set, get) => ({
     }),
 
   setHelpOpen: (b) => set({ helpOpen: b }),
+  setImportOpen: (b) => set({ importOpen: b }),
+
+  loadRLE: (text) => {
+    try {
+      const p = parseRLE(text);
+      const { grid } = get();
+      const ox = Math.min(Math.max(Math.floor((grid.w - p.w) / 2), 0), grid.w - p.w);
+      const oy = Math.min(Math.max(Math.floor((grid.h - p.h) / 2), 0), grid.h - p.h);
+      set((s) => ({ grid: applyPattern(s.grid, p.cells, ox, oy) }));
+      return { ok: true, cells: p.cells.length };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  },
+
+  eraseArea: (cx, cy, size = 8) =>
+    set((s) => {
+      const { w, h } = s.grid;
+      const half = Math.floor(size / 2);
+      const x0 = Math.max(0, cx - half);
+      const y0 = Math.max(0, cy - half);
+      const x1 = Math.min(w, cx + size - half);
+      const y1 = Math.min(h, cy + size - half);
+      const cells = s.grid.cells.slice();
+      const age = s.grid.age.slice();
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          cells[y * w + x] = 0;
+          age[y * w + x] = 0;
+        }
+      return { grid: { w, h, cells, age } };
+    }),
 
   resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null, history: [] }),
 

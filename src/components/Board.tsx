@@ -1,9 +1,10 @@
 import * as React from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Crosshair, Eraser, Layers, Maximize, Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useLifeStore, ZOOM_MAX, ZOOM_MIN } from "@/store/useLifeStore";
 import { cellAt } from "@/lib/engine";
+import { PATTERNS } from "@/lib/patterns";
 
 const CELL_BG = "#010409";
 const CELL_LINE = "rgba(255,255,255,0.05)";
@@ -44,6 +45,14 @@ export function Board() {
   const paintVal = React.useRef<0 | 1>(1);
   const drawing = React.useRef(false);
   const panning = React.useRef<{ x: number; y: number } | null>(null);
+  const rightDownAt = React.useRef<{ x: number; y: number } | null>(null);
+  /** 右键菜单：屏幕坐标 + 对应格子（可能在画布外） */
+  const [menu, setMenu] = React.useState<{
+    x: number;
+    y: number;
+    cell: { x: number; y: number } | null;
+  } | null>(null);
+  const menuElRef = React.useRef<HTMLDivElement>(null);
 
   const cssW = grid.w * zoom;
   const cssH = grid.h * zoom;
@@ -148,6 +157,31 @@ export function Board() {
     return { x, y };
   };
 
+  // 菜单打开时：菜单外的点击 / Esc / 滚轮 关闭
+  React.useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => {
+      if (menuElRef.current && menuElRef.current.contains(e.target as Node)) return;
+      setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    window.addEventListener("pointerdown", close, { capture: true });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close, { capture: true });
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const centerOn = (cx: number, cy: number) => {
+    const s = useLifeStore.getState();
+    const z = s.zoom;
+    setOffset({
+      x: (s.grid.w * z) / 2 - (cx + 0.5) * z,
+      y: (s.grid.h * z) / 2 - (cy + 0.5) * z,
+    });
+  };
+
   const pinchDist = () => {
     const [a, b] = [...pointers.current.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -155,7 +189,11 @@ export function Board() {
 
   const onPointerDown = (e: React.PointerEvent) => {
     const canvas = canvasRef.current!;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // 合成/无效指针：忽略（不能让它中断后续逻辑）
+    }
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     // 双指 → 捏合
@@ -166,9 +204,10 @@ export function Board() {
       return;
     }
 
-    // 右键拖动 → 平移
+    // 右键拖动 → 平移（短距离松开时视为右键点击 → 菜单）
     if (e.button === 2) {
       panning.current = { x: e.clientX, y: e.clientY };
+      rightDownAt.current = { x: e.clientX, y: e.clientY };
       return;
     }
 
@@ -221,6 +260,16 @@ export function Board() {
   };
 
   const endPointer = (e: React.PointerEvent) => {
+    // 右键短按 → 弹出菜单（移动 < 6px 才算“点击”）
+    if (e.button === 2 && rightDownAt.current) {
+      const dx = e.clientX - rightDownAt.current.x;
+      const dy = e.clientY - rightDownAt.current.y;
+      if (Math.hypot(dx, dy) < 6) {
+        const c = toCell(e);
+        if (c || placing) setMenu({ x: e.clientX, y: e.clientY, cell: c });
+      }
+      rightDownAt.current = null;
+    }
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinchDistPrev.current = null;
     if (pointers.current.size === 0) {
@@ -256,6 +305,48 @@ export function Board() {
           <Maximize />
         </Button>
       </div>
+      {/* 右键菜单 */}
+      {menu && (
+        <div
+          ref={menuElRef}
+          className="fixed z-50 min-w-[160px] overflow-hidden rounded-md border bg-popover py-1 text-sm text-popover-foreground shadow-lg"
+          style={{ left: menu.x, top: menu.y }}
+        >
+          {placing && menu.cell && (
+            <button
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent"
+              onClick={() => {
+                placePatternAt(menu.cell!.x, menu.cell!.y);
+                setMenu(null);
+              }}
+            >
+              <Layers className="h-4 w-4" /> 放置 {PATTERNS[placing]?.name}
+            </button>
+          )}
+          {menu.cell && (
+            <button
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent"
+              onClick={() => {
+                centerOn(menu.cell!.x, menu.cell!.y);
+                setMenu(null);
+              }}
+            >
+              <Crosshair className="h-4 w-4" /> 居中到这里
+            </button>
+          )}
+          {menu.cell && (
+            <button
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent"
+              onClick={() => {
+                useLifeStore.getState().eraseArea(menu.cell!.x, menu.cell!.y, 8);
+                setMenu(null);
+              }}
+            >
+              <Eraser className="h-4 w-4" /> 擦除 8×8 区域
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

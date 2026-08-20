@@ -1,5 +1,6 @@
 import { Board } from "@/components/Board";
 import { HelpDialog } from "@/components/HelpDialog";
+import { ImportDialog } from "@/components/ImportDialog";
 import { StatusBar } from "@/components/StatusBar";
 import { Toolbar } from "@/components/Toolbar";
 import { useLifeLoop } from "@/hooks/useLifeLoop";
@@ -16,6 +17,7 @@ export default function App() {
       </main>
       <StatusBar />
       <HelpDialog />
+      <ImportDialog />
     </div>
   );
 }

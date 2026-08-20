@@ -1,5 +1,16 @@
 import * as React from "react";
-import { Pause, Play, Trash2, StepForward, HelpCircle, Layers, Repeat, Copy, Check } from "lucide-react";
+import {
+  Pause,
+  Play,
+  Trash2,
+  StepForward,
+  HelpCircle,
+  Layers,
+  Repeat,
+  Copy,
+  Check,
+  ClipboardPaste,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,9 +21,42 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { PATTERN_LIST } from "@/lib/patterns";
+import { PATTERN_LIST, type Pattern } from "@/lib/patterns";
 import { toRLE } from "@/lib/rle";
 import { useLifeStore } from "@/store/useLifeStore";
+
+/** 下拉框里的图案缩略图（静态数据，只画一次） */
+function PatternThumb({ p }: { p: Pattern }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const W = 40, H = 22;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = W * dpr;
+    c.height = H * dpr;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#010409";
+    ctx.fillRect(0, 0, W, H);
+    const s = Math.min((W - 6) / p.w, (H - 6) / p.h);
+    const ox = (W - p.w * s) / 2;
+    const oy = (H - p.h * s) / 2;
+    ctx.fillStyle = "#3fb950";
+    for (const [r, cc] of p.cells) {
+      ctx.fillRect(ox + cc * s + 0.5, oy + r * s + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
+    }
+  }, [p]);
+  return (
+    <canvas
+      ref={ref}
+      style={{ width: 40, height: 22, display: "inline-block", verticalAlign: "middle" }}
+      className="rounded-sm border border-border"
+      aria-hidden
+    />
+  );
+}
 
 export function Toolbar() {
   const running = useLifeStore((s) => s.running);
@@ -26,6 +70,7 @@ export function Toolbar() {
   const placing = useLifeStore((s) => s.placing);
   const setPlacing = useLifeStore((s) => s.setPlacing);
   const setHelpOpen = useLifeStore((s) => s.setHelpOpen);
+  const setImportOpen = useLifeStore((s) => s.setImportOpen);
   const [copied, setCopied] = React.useState(false);
 
   const copyRLE = async () => {
@@ -74,7 +119,10 @@ export function Toolbar() {
           <SelectContent>
             {PATTERN_LIST.map((p) => (
               <SelectItem key={p.id} value={p.id}>
-                {p.name}
+                <span className="flex items-center gap-2">
+                  <PatternThumb p={p} />
+                  {p.name}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -96,6 +144,9 @@ export function Toolbar() {
       </label>
 
       <div className="ml-auto flex items-center gap-1">
+        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setImportOpen(true)} aria-label="导入 RLE" title="粘贴 RLE 文本加载图案">
+          <ClipboardPaste />
+        </Button>
         <Button size="icon" variant="ghost" className="h-8 w-8" onClick={copyRLE} aria-label="复制 RLE" title="复制当前画面为 RLE（可粘进 Golly 继续玩）">
           {copied ? <Check className="text-primary" /> : <Copy />}
         </Button>
