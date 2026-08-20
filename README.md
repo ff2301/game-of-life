@@ -22,12 +22,14 @@ npm run build      # 类型检查 + 产物构建
 - **快捷键**：Space 播放/暂停 · S 单步 · C 清空 · W 边界环绕 · H 帮助 · ± 缩放 · 0 适应窗口
 - **速度**：1–60 代/秒滑块
 - **经典图案预设**（下拉选择 → 点画布放置，自动居中 + 边界钳制）：
-  Glider、LWSS、Pulsar、Pentadecathlon、Gosper 枪、双枪、Acorn、R-pentomino、Diehard
+  Glider、LWSS/MWSS/HWSS（c/2 飞船家族）、Pulsar、Pentadecathlon、Gosper 枪、双枪、Acorn、R-pentomino、Diehard
 - **手绘**：点击/拖动画布绘制或擦除细胞
 - **缩放**：滚轮 / 双指捏合（锚定光标/捏合点，带偏移修正公式）/ 右下角按钮（适应窗口），状态栏显示百分比
 - **平移**：右键拖动 / 双指移动
 - **边界环绕**（torus）：开关后图案穿过边界从对面回来，状态栏显示「环绕」标记
 - **细胞年龄着色**：新格亮绿 → 老格深蓝（64 档预计算色带，按桶批量填充保证 60fps）
+- **人口曲线**：状态栏 sparkline，实时显示最近 400 代的活细胞数
+- **导出 RLE**：顶栏复制按钮，当前画面 → 标准 RLE 文本（可粘进 Golly 继续玩；序列化有单测，glider 输出标准 `bo$2bo$3o!`）
 - **帮助**：顶栏 ? 按钮打开对话框（操作 + 快捷键 + 图案列表 + 重置演示场景）
 - **状态栏**：代数 / 活细胞数 / 缩放比例；放置图案与环绕状态提示
 - **手势全局禁用**：滚轮用原生 non-passive 监听 preventDefault（React onWheel 是 passive 的，拦不住默认滚动）；移动端 viewport 禁页面级缩放 + body touch-action: manipulation
@@ -38,7 +40,8 @@ npm run build      # 类型检查 + 产物构建
 src/
 ├── lib/
 │   ├── engine.ts        # 纯函数元胞引擎（step 支持 torus 环绕；Grid 携带 age 年龄数组）
-│   ├── patterns.ts      # 9 个经典图案的坐标数据（行为已验证）
+│   ├── patterns.ts      # 11 个经典图案的坐标数据（行为已验证）
+│   ├── rle.ts           # 当前画面 → 标准 RLE 序列化
 │   └── utils.ts         # cn() 类名合并
 ├── store/
 │   └── useLifeStore.ts  # zustand 全局状态（grid/gen/running/speed/zoom/wrap/fitSignal/…）
@@ -54,7 +57,8 @@ src/
 └── App.tsx / main.tsx
 tests/
 ├── engine.test.ts       # 引擎单测（blinker/边界/不可变性/torus 环绕/年龄）
-└── patterns.test.ts     # 图案行为验证（见下）
+├── patterns.test.ts     # 图案行为验证（见下）
+└── rle.test.ts          # RLE 序列化（标准形式/行尾省略/空网格）
 ```
 
 **技术栈**：Vite + React 19 + TypeScript(strict) + Tailwind CSS + Radix UI + zustand + vitest。
@@ -67,7 +71,7 @@ tests/
 | 图案 | 验证内容 | 结果 |
 |---|---|---|
 | Glider | 4 代精确平移 (1,1) | c/4 斜向 ✓ |
-| LWSS | 4 代精确平移 (2,0)，与 LifeWiki 官方 `lwss.rle` 逐格一致 | c/2、period 4 mod 2 ✓ |
+| LWSS / MWSS / HWSS | 4 代精确平移 (2,0)，与 LifeWiki 官方 rle 文件逐格一致（朝右镜像版） | c/2、period 4 mod 2 ✓ |
 | Pulsar | 3 代精确复原（各相 48/56/72 格） | period 3 ✓ |
 | Pentadecathlon | 15 代精确复原 | period 15 ✓ |
 | Gosper 枪 | 60 代后枪体 36 格完整无杂散，飞行带恰好 1 颗滑翔机 | 30 代/颗 ✓ |

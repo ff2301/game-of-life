@@ -3,6 +3,7 @@ import {
   type Grid,
   applyPattern,
   cellAt,
+  countAlive,
   createGrid,
   paint,
   step,
@@ -14,6 +15,19 @@ export const ZOOM_MAX = 32;
 export const ZOOM_DEFAULT = 8;
 
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+
+const HISTORY_CAP = 400;
+
+/** 推进一代并记录人口历史 */
+function advance(s: LifeState): Pick<LifeState, "grid" | "gen" | "history"> {
+  const grid = step(s.grid, s.wrap);
+  const history = s.history.concat(countAlive(grid));
+  return {
+    grid,
+    gen: s.gen + 1,
+    history: history.length > HISTORY_CAP ? history.slice(-HISTORY_CAP) : history,
+  };
+}
 
 function initialGrid(): Grid {
   let g = createGrid(GRID_W, GRID_H);
@@ -39,6 +53,8 @@ interface LifeState {
   helpOpen: boolean;
   /** 自增信号：Board 监听到变化时执行“适应窗口” */
   fitSignal: number;
+  /** 最近几代的活细胞数（用于状态栏 sparkline） */
+  history: number[];
 
   tick: () => void;
   stepOnce: () => void;
@@ -67,11 +83,12 @@ export const useLifeStore = create<LifeState>((set, get) => ({
   placing: null,
   helpOpen: false,
   fitSignal: 1,
+  history: [],
 
-  tick: () => set((s) => ({ grid: step(s.grid, s.wrap), gen: s.gen + 1 })),
+  tick: () => set(advance),
   stepOnce: () => {
     if (get().running) set({ running: false });
-    set((s) => ({ grid: step(s.grid, s.wrap), gen: s.gen + 1 }));
+    set(advance);
   },
   setRunning: (b) => set({ running: b }),
   toggleRunning: () => set((s) => ({ running: !s.running })),
@@ -84,6 +101,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
       gen: 0,
       running: false,
       placing: null,
+      history: [],
     })),
   setPlacing: (id) => set({ placing: id }),
 
@@ -108,7 +126,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
 
   setHelpOpen: (b) => set({ helpOpen: b }),
 
-  resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null }),
+  resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null, history: [] }),
 
   requestFit: () => set((s) => ({ fitSignal: s.fitSignal + 1 })),
 }));

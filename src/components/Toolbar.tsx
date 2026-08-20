@@ -1,4 +1,5 @@
-import { Pause, Play, Trash2, StepForward, HelpCircle, Layers, Repeat } from "lucide-react";
+import * as React from "react";
+import { Pause, Play, Trash2, StepForward, HelpCircle, Layers, Repeat, Copy, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { PATTERN_LIST } from "@/lib/patterns";
+import { toRLE } from "@/lib/rle";
 import { useLifeStore } from "@/store/useLifeStore";
 
 export function Toolbar() {
@@ -24,6 +26,17 @@ export function Toolbar() {
   const placing = useLifeStore((s) => s.placing);
   const setPlacing = useLifeStore((s) => s.setPlacing);
   const setHelpOpen = useLifeStore((s) => s.setHelpOpen);
+  const [copied, setCopied] = React.useState(false);
+
+  const copyRLE = async () => {
+    try {
+      await navigator.clipboard.writeText(toRLE(useLifeStore.getState().grid));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // 剪贴板不可用时静默失败
+    }
+  };
 
   return (
     <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
@@ -82,7 +95,10 @@ export function Toolbar() {
         <span className="w-4 tabular-nums text-right">{speed}</span>
       </label>
 
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1">
+        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={copyRLE} aria-label="复制 RLE" title="复制当前画面为 RLE（可粘进 Golly 继续玩）">
+          {copied ? <Check className="text-primary" /> : <Copy />}
+        </Button>
         <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setHelpOpen(true)} aria-label="帮助">
           <HelpCircle />
         </Button>

@@ -42,6 +42,18 @@ describe("patterns 行为验证", () => {
     expect(isTranslationOf(g, "lwss", 10, 15, 2, 0)).toBe(true);
   });
 
+  it("mwss：11 格，4 代平移 (2,0)", () => {
+    const g = run("mwss", 4, 40, 40, 10, 15);
+    expect(countAlive(g)).toBe(11);
+    expect(isTranslationOf(g, "mwss", 10, 15, 2, 0)).toBe(true);
+  });
+
+  it("hwss：13 格，4 代平移 (2,0)", () => {
+    const g = run("hwss", 4, 40, 40, 10, 15);
+    expect(countAlive(g)).toBe(13);
+    expect(isTranslationOf(g, "hwss", 10, 15, 2, 0)).toBe(true);
+  });
+
   it("pulsar：3 代精确复原", () => {
     const g0 = applyPattern(createGrid(40, 40), PATTERNS.pulsar.cells, 15, 15);
     const g = run("pulsar", 3, 40, 40, 15, 15);

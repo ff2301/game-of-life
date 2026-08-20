@@ -3,7 +3,7 @@
  *
  * 所有坐标均经过模拟器行为验证（tests/patterns.test.ts 中即为断言），
  * 并与官方源交叉核对：
- * - LWSS 与 LifeWiki 官方 lwss.rle（bo2bo$o4b$o3bo$4o!）逐格一致（此处为朝右镜像版）
+ * - LWSS/MWSS/HWSS 与 LifeWiki 官方 rle 文件逐格一致（此处为朝右镜像版）
  * - 验证项：飞船 4 代精确平移 / 振荡器 N 代精确复原 / 枪 60 代枪体完整且发射
  *   / diehard 恰好 130 代消亡 等
  */
@@ -38,6 +38,24 @@ export const PATTERNS: Record<string, Pattern> = {
     w: 5,
     h: 4,
     cells: [[0, 0], [0, 3], [1, 4], [2, 0], [2, 4], [3, 1], [3, 2], [3, 3], [3, 4]],
+  },
+  mwss: {
+    id: "mwss",
+    name: "MWSS 中量飞船",
+    desc: "11 格正交飞船，c/2，比 LWSS 宽一列（朝右）",
+    w: 6,
+    h: 5,
+    // 官方 mwss.rle: 3bo2b$bo3bo$o5b$o4bo$5o!（镜像朝右）
+    cells: [[0, 2], [1, 0], [1, 4], [2, 5], [3, 0], [3, 5], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5]],
+  },
+  hwss: {
+    id: "hwss",
+    name: "HWSS 重量飞船",
+    desc: "13 格正交飞船，c/2，XWSS 家族最宽（朝右）",
+    w: 7,
+    h: 5,
+    // 官方 hwss.rle: 3b2o2b$bo4bo$o6b$o5bo$6o!（镜像朝右）
+    cells: [[0, 2], [0, 3], [1, 0], [1, 5], [2, 6], [3, 0], [3, 6], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6]],
   },
   pulsar: {
     id: "pulsar",
