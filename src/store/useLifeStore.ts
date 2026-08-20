@@ -1,0 +1,114 @@
+import { create } from "zustand";
+import {
+  type Grid,
+  applyPattern,
+  cellAt,
+  createGrid,
+  paint,
+  step,
+} from "@/lib/engine";
+import { GRID_H, GRID_W, PATTERNS } from "@/lib/patterns";
+
+export const ZOOM_MIN = 2;
+export const ZOOM_MAX = 32;
+export const ZOOM_DEFAULT = 8;
+
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+
+function initialGrid(): Grid {
+  let g = createGrid(GRID_W, GRID_H);
+  // 初始演示场景：滑翔机 + 脉冲星 + 滑翔机枪
+  g = applyPattern(g, PATTERNS.glider.cells, GRID_W - 25, 10);
+  g = applyPattern(g, PATTERNS.pulsar.cells, 60, 8);
+  g = applyPattern(g, PATTERNS.gosper.cells, 10, 12);
+  return g;
+}
+
+interface LifeState {
+  grid: Grid;
+  gen: number;
+  running: boolean;
+  /** 代/秒 */
+  speed: number;
+  /** 每格像素 */
+  zoom: number;
+  /** 边界环绕（torus） */
+  wrap: boolean;
+  /** 当前选中的待放置图案 id */
+  placing: string | null;
+  helpOpen: boolean;
+  /** 自增信号：Board 监听到变化时执行“适应窗口” */
+  fitSignal: number;
+
+  tick: () => void;
+  stepOnce: () => void;
+  setRunning: (b: boolean) => void;
+  toggleRunning: () => void;
+  setSpeed: (n: number) => void;
+  setZoom: (z: number) => void;
+  toggleWrap: () => void;
+  clear: () => void;
+  setPlacing: (id: string | null) => void;
+  /** 在 (cx, cy) 放置图案（自动居中 + 边界钳制） */
+  placePatternAt: (cx: number, cy: number) => void;
+  paintCell: (cx: number, cy: number, value: 0 | 1) => void;
+  setHelpOpen: (b: boolean) => void;
+  resetScene: () => void;
+  requestFit: () => void;
+}
+
+export const useLifeStore = create<LifeState>((set, get) => ({
+  grid: initialGrid(),
+  gen: 0,
+  running: false,
+  speed: 15,
+  zoom: ZOOM_DEFAULT,
+  wrap: false,
+  placing: null,
+  helpOpen: false,
+  fitSignal: 1,
+
+  tick: () => set((s) => ({ grid: step(s.grid, s.wrap), gen: s.gen + 1 })),
+  stepOnce: () => {
+    if (get().running) set({ running: false });
+    set((s) => ({ grid: step(s.grid, s.wrap), gen: s.gen + 1 }));
+  },
+  setRunning: (b) => set({ running: b }),
+  toggleRunning: () => set((s) => ({ running: !s.running })),
+  setSpeed: (n) => set({ speed: n }),
+  setZoom: (z) => set({ zoom: clampZoom(z) }),
+  toggleWrap: () => set((s) => ({ wrap: !s.wrap })),
+  clear: () =>
+    set((s) => ({
+      grid: createGrid(s.grid.w, s.grid.h),
+      gen: 0,
+      running: false,
+      placing: null,
+    })),
+  setPlacing: (id) => set({ placing: id }),
+
+  placePatternAt: (cx, cy) => {
+    const { placing, grid } = get();
+    if (!placing) return;
+    const p = PATTERNS[placing];
+    if (!p) return;
+    const ox = Math.min(Math.max(cx - Math.floor(p.w / 2), 0), grid.w - p.w);
+    const oy = Math.min(Math.max(cy - Math.floor(p.h / 2), 0), grid.h - p.h);
+    set((s) => ({
+      grid: applyPattern(s.grid, p.cells, ox, oy),
+      placing: null,
+    }));
+  },
+
+  paintCell: (cx, cy, value) =>
+    set((s) => {
+      if (cellAt(s.grid, cx, cy) === (value === 1)) return s;
+      return { grid: paint(s.grid, cx, cy, value) };
+    }),
+
+  setHelpOpen: (b) => set({ helpOpen: b }),
+
+  resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null }),
+
+  requestFit: () => set((s) => ({ fitSignal: s.fitSignal + 1 })),
+}));

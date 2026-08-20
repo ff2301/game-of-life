@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 6%;
+    --foreground: 213 31% 94%;
+    --card: 222 44% 9%;
+    --card-foreground: 213 31% 94%;
+    --popover: 222 44% 9%;
+    --popover-foreground: 213 31% 94%;
+    --primary: 130 60% 46%;
+    --primary-foreground: 222 47% 6%;
+    --secondary: 218 28% 15%;
+    --secondary-foreground: 213 31% 94%;
+    --muted: 218 28% 15%;
+    --muted-foreground: 215 16% 58%;
+    --accent: 218 28% 20%;
+    --accent-foreground: 213 31% 94%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 216 22% 20%;
+    --input: 216 22% 24%;
+    --ring: 130 60% 46%;
+    --radius: 0.5rem;
+  }
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased overscroll-none;
+    -webkit-tap-highlight-color: transparent;
+    /* 禁用双击/双指缩放页面的默认手势（画布内的手势由 Board 自行处理） */
+    touch-action: manipulation;
+  }
+}
