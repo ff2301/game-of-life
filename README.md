@@ -11,6 +11,11 @@ npm test           # 单测（vitest）
 npm run build      # 类型检查 + 产物构建
 ```
 
+## 部署
+
+推送到 `main` 即自动部署（`.github/workflows/deploy-pages.yml`：npm ci → 单测 → 构建 → deploy-pages）。
+线上地址：<https://ff2301.github.io/game-of-life/>
+
 ## 功能
 
 - **播放 / 暂停 / 单步 / 清空**（工具栏）
