@@ -3,9 +3,10 @@ import { countAlive } from "@/lib/engine";
 import { PATTERNS } from "@/lib/patterns";
 import { useLifeStore } from "@/store/useLifeStore";
 
-/** 人口 sparkline：最近 400 代的活细胞数曲线 */
+/** 人口 sparkline：零点固定，y 轴量程用迟滞策略（store.scaleMax），不逐帧重拟合 */
 function Sparkline() {
   const history = useLifeStore((s) => s.history);
+  const scaleMax = useLifeStore((s) => s.scaleMax);
   const ref = React.useRef<HTMLCanvasElement>(null);
 
   React.useEffect(() => {
@@ -20,22 +21,22 @@ function Sparkline() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (history.length < 2) return;
-    let max = 1, min = Infinity;
-    for (const v of history) {
-      if (v > max) max = v;
-      if (v < min) min = v;
-    }
-    const range = Math.max(1, max - min);
+    const max = Math.max(1, scaleMax);
     ctx.beginPath();
     history.forEach((v, i) => {
       const x = (i / (history.length - 1)) * W;
-      const y = H - 2 - ((v - min) / range) * (H - 4);
+      const y = H - 1.5 - (v / max) * (H - 4);
       i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.strokeStyle = "hsl(142 72% 45%)";
     ctx.lineWidth = 1;
     ctx.stroke();
-  }, [history]);
+    // 量程标注（右上角，淡色）
+    ctx.fillStyle = "rgba(230,237,243,0.4)";
+    ctx.font = "9px ui-monospace, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(String(max), W - 1, 8);
+  }, [history, scaleMax]);
 
   return <canvas ref={ref} style={{ width: 140, height: 22 }} className="opacity-80" aria-hidden />;
 }

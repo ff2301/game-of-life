@@ -9,6 +9,7 @@ import {
   step,
 } from "@/lib/engine";
 import { parseRLE } from "@/lib/rle";
+import { nextScaleMax } from "@/lib/scale";
 import { GRID_H, GRID_W, PATTERNS } from "@/lib/patterns";
 
 export const ZOOM_MIN = 2;
@@ -19,14 +20,19 @@ const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
 const HISTORY_CAP = 400;
 
-/** 推进一代并记录人口历史 */
-function advance(s: LifeState): Pick<LifeState, "grid" | "gen" | "history"> {
+/** 推进一代并记录人口历史（含 sparkline 量程的迟滞更新） */
+function advance(s: LifeState): Pick<LifeState, "grid" | "gen" | "history" | "scaleMax"> {
   const grid = step(s.grid, s.wrap);
-  const history = s.history.concat(countAlive(grid));
+  const pop = countAlive(grid);
+  const history = s.history.concat(pop);
+  const capped = history.length > HISTORY_CAP ? history.slice(-HISTORY_CAP) : history;
+  let m = 0;
+  for (const v of capped) if (v > m) m = v;
   return {
     grid,
     gen: s.gen + 1,
-    history: history.length > HISTORY_CAP ? history.slice(-HISTORY_CAP) : history,
+    history: capped,
+    scaleMax: nextScaleMax(s.scaleMax, m),
   };
 }
 
@@ -58,6 +64,8 @@ interface LifeState {
   fitSignal: number;
   /** 最近几代的活细胞数（用于状态栏 sparkline） */
   history: number[];
+  /** sparkline 当前 y 轴量程（迟滞策略，见 lib/scale.ts） */
+  scaleMax: number;
 
   tick: () => void;
   stepOnce: () => void;
@@ -93,6 +101,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
   importOpen: false,
   fitSignal: 1,
   history: [],
+  scaleMax: 10,
 
   tick: () => set(advance),
   stepOnce: () => {
@@ -111,6 +120,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
       running: false,
       placing: null,
       history: [],
+      scaleMax: 10,
     })),
   setPlacing: (id) => set({ placing: id }),
 
@@ -167,7 +177,7 @@ export const useLifeStore = create<LifeState>((set, get) => ({
       return { grid: { w, h, cells, age } };
     }),
 
-  resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null, history: [] }),
+  resetScene: () => set({ grid: initialGrid(), gen: 0, running: false, placing: null, history: [], scaleMax: 10 }),
 
   requestFit: () => set((s) => ({ fitSignal: s.fitSignal + 1 })),
 }));
